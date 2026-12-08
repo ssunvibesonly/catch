@@ -1,0 +1,232 @@
+:root {
+  --bg: #1d2b3a;
+  --panel: #fffaf2;
+  --ink: #2b2b2b;
+  --red: #c0392b;
+  --green: #2e7d4f;
+  --gold: #f2b544;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  /* 당겨서 새로고침·확대·스크롤 차단 (ADR-010) */
+  overscroll-behavior: none;
+  touch-action: none;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#hud {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  color: #fff;
+  font-size: clamp(16px, 3.2vh, 28px);
+  font-weight: 700;
+  pointer-events: none;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+#timer.warn {
+  color: var(--gold);
+}
+
+#controls {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+#controls.on {
+  display: flex;
+}
+
+.ctl {
+  width: clamp(64px, 16vh, 110px);
+  height: clamp(64px, 16vh, 110px);
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: clamp(22px, 6vh, 40px);
+  font-weight: 800;
+  color: var(--ink);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  touch-action: none;
+}
+
+.ctl:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.ctl.drop {
+  margin-left: auto;
+  width: auto;
+  padding: 0 28px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 25, 35, 0.72);
+  touch-action: auto;
+}
+
+#overlay.on {
+  display: flex;
+}
+
+.panel {
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 20px 24px;
+  width: min(92vw, 720px);
+  max-height: 90vh;
+  overflow: auto;
+  touch-action: pan-y;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.panel h1,
+.panel h2 {
+  margin: 0 0 12px;
+}
+
+.names {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.name-row {
+  display: flex;
+  gap: 4px;
+}
+
+.name-row input {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  padding: 8px 10px;
+  border: 2px solid #ddd;
+  border-radius: 10px;
+}
+
+.name-row button {
+  border: none;
+  background: #eee;
+  border-radius: 10px;
+  font-size: 18px;
+  width: 40px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.btn {
+  border: none;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 18px;
+  font-weight: 700;
+  background: #e9e4da;
+  color: var(--ink);
+}
+
+.btn.primary {
+  background: var(--red);
+  color: #fff;
+}
+
+.btn.green {
+  background: var(--green);
+  color: #fff;
+}
+
+.error {
+  color: var(--red);
+  font-weight: 700;
+  min-height: 1.4em;
+}
+
+.pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.results {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 17px;
+}
+
+.reveal {
+  text-align: center;
+  color: #fff;
+}
+
+.reveal .sub {
+  font-size: clamp(18px, 4vh, 30px);
+  opacity: 0.9;
+}
+
+.reveal .big {
+  font-size: clamp(40px, 13vh, 110px);
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+
+#version {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
