@@ -3,26 +3,110 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#c0392b" />
+    <meta name="theme-color" content="#8e3337" />
     <link rel="icon" type="image/png" href="icons/icon-192.png" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <title>인형 뽑기 선물 교환</title>
+    <title>우리들의 선물 뽑기</title>
   </head>
   <body>
-    <div id="stage">
-      <div id="game"></div>
-      <div id="hud">
-        <div id="turn-label"></div>
-        <div id="timer"></div>
-        <div id="attempts"></div>
-      </div>
-      <div id="controls">
-        <button id="btn-left" class="ctl" aria-label="왼쪽">◀</button>
-        <button id="btn-right" class="ctl" aria-label="오른쪽">▶</button>
-        <button id="btn-drop" class="ctl drop">내리기</button>
-      </div>
-      <div id="overlay"></div>
-      <div id="version"></div>
+    <div id="viewport">
+      <main id="stage">
+        <!-- 왼쪽: 제목 + 지금 차례 -->
+        <section class="side left">
+          <div class="brand">
+            <button class="icon-btn" id="btn-home" aria-label="처음으로">
+              <svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h13" /></svg>
+            </button>
+            <div>
+              <small>CHRISTMAS PARTY</small>
+              <h1>우리들의 선물 뽑기</h1>
+            </div>
+          </div>
+          <div class="card turn" id="turn-card" hidden>
+            <span class="label">지금 차례</span>
+            <span class="who" id="turn-name"></span>
+            <div class="time-row"><span>남은 시간</span><span id="timer-text"></span></div>
+            <div class="bar"><div class="bar-fill" id="timer-bar"></div></div>
+            <div class="chances"><span>남은 기회</span><span id="chance-dots"></span></div>
+          </div>
+        </section>
+
+        <!-- 가운데: 뽑기 기계 -->
+        <section class="machine" aria-label="크리스마스 인형뽑기 기계">
+          <div class="awning" aria-hidden="true">
+            <svg class="canopy" viewBox="0 0 360 113" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="aw-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E76C63" /><stop offset="1" stop-color="#B83D3F" /></linearGradient>
+                <linearGradient id="aw-cream" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFEBD5" /><stop offset="1" stop-color="#E9B99D" /></linearGradient>
+                <clipPath id="aw-clip"><path d="M30 14 Q180 -6 330 14 L356 80 Q360 110 332 110 Q306 112 300 92 Q292 112 270 110 Q246 112 240 92 Q232 112 210 110 Q186 112 180 92 Q174 112 150 110 Q126 112 120 92 Q112 112 90 110 Q66 112 60 92 Q52 112 28 110 Q0 110 4 80 Z" /></clipPath>
+              </defs>
+              <path d="M30 14 Q180 -6 330 14 L356 80 Q360 110 332 110 Q306 112 300 92 Q292 112 270 110 Q246 112 240 92 Q232 112 210 110 Q186 112 180 92 Q174 112 150 110 Q126 112 120 92 Q112 112 90 110 Q66 112 60 92 Q52 112 28 110 Q0 110 4 80 Z" fill="url(#aw-red)" />
+              <g clip-path="url(#aw-clip)" fill="url(#aw-cream)">
+                <rect x="60" y="0" width="60" height="113" /><rect x="180" y="0" width="60" height="113" /><rect x="300" y="0" width="60" height="113" />
+              </g>
+              <path d="M28 18 Q180 -2 332 18" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.9" />
+            </svg>
+            <svg class="bow" viewBox="0 0 164 100">
+              <defs>
+                <linearGradient id="bow-ribbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F27B72" /><stop offset="1" stop-color="#B62E38" /></linearGradient>
+                <linearGradient id="bow-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE7A0" /><stop offset="0.55" stop-color="#E8AD4A" /><stop offset="1" stop-color="#B87B2E" /></linearGradient>
+              </defs>
+              <path fill="#3E7657" d="M82 50 L30 52 L12 80 L50 78 L82 62 L114 78 L152 80 L134 52 Z" />
+              <path fill="url(#bow-ribbon)" d="M82 38 C56 8 16 -4 12 22 C9 46 14 66 40 64 L82 46 L124 64 C150 66 155 46 152 22 C148 -4 108 8 82 38 Z" />
+              <path fill="url(#bow-gold)" d="M58 60 Q66 50 78 56 L76 86 Q66 92 54 84 Z" />
+              <path fill="url(#bow-gold)" d="M106 60 Q98 50 86 56 L88 86 Q98 92 110 84 Z" />
+              <circle cx="82" cy="44" r="13" fill="#D9514C" />
+            </svg>
+          </div>
+
+          <div class="glass">
+            <svg class="village" viewBox="0 0 340 130" preserveAspectRatio="none" aria-hidden="true">
+              <g fill="#AEB9D1" opacity="0.45"><path d="M6 130V86L30 62l24 24v44zM64 130V76l26-28 26 28v54zM226 130V80l28-28 28 28v50zM288 130V98l24-24 24 24v32z" /></g>
+              <g fill="#DCE1EA" opacity="0.6"><path d="M2 88 30 56 58 88 30 72zM60 78 90 44 120 78 90 62zM222 82 254 48 286 82 254 66zM284 100 312 70 340 100 312 84z" /></g>
+              <g fill="#FBE0A5" opacity="0.85"><rect x="26" y="96" width="8" height="12" rx="2" /><rect x="86" y="90" width="8" height="12" rx="2" /><rect x="250" y="92" width="8" height="12" rx="2" /><rect x="308" y="106" width="8" height="12" rx="2" /></g>
+            </svg>
+            <div class="snow" aria-hidden="true"></div>
+            <div class="chute" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 5v13M6 12l6 6 6-6" /></svg>
+            </div>
+            <div id="game"></div>
+            <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="shine" aria-hidden="true"></div>
+          </div>
+
+          <div class="console">
+            <div class="controls">
+              <button class="joystick" id="joystick" aria-label="집게 이동: 좌우로 밀어 주세요">
+                <span class="arrow l">◀</span><span class="arrow r">▶</span>
+                <span class="stick" id="stick"></span><span class="knob" id="knob"></span>
+              </button>
+              <button class="start" id="btn-drop">
+                <span>뽑기 시작!</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" /></svg>
+              </button>
+            </div>
+            <p class="status" id="status" role="status">친구들과 함께 선물을 뽑아보세요!</p>
+          </div>
+        </section>
+
+        <!-- 오른쪽: 뽑은 선물 -->
+        <section class="side right">
+          <div class="icons">
+            <button class="icon-btn" id="btn-sound" aria-label="소리 끄기">
+              <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>
+            </button>
+          </div>
+          <div class="card history">
+            <span class="label">뽑은 선물</span>
+            <ol id="history-list"></ol>
+            <span class="remain" id="remain-text"></span>
+          </div>
+        </section>
+
+        <footer>MERRY CHRISTMAS</footer>
+        <div id="overlay"></div>
+        <div id="version"></div>
+      </main>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

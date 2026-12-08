@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="240" height="240">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E8A68"/><stop offset="1" stop-color="#37684B"/></linearGradient></defs>
+<ellipse cx="60" cy="114" rx="46" ry="5" fill="#000" opacity="0.1"/>
+<rect x="16" y="46" width="88" height="66" rx="10" fill="url(#g)"/>
+<rect x="10" y="34" width="100" height="22" rx="9" fill="#37684B"/>
+<rect x="53" y="34" width="14" height="78" fill="#F5C575"/>
+<ellipse cx="46" cy="28" rx="16" ry="11" fill="#F5C575" transform="rotate(-18 46 28)"/>
+<ellipse cx="74" cy="28" rx="16" ry="11" fill="#F5C575" transform="rotate(18 74 28)"/>
+<circle cx="60" cy="32" r="7" fill="#F5C575"/>
+<rect x="22" y="58" width="10" height="40" rx="5" fill="#FFFFFF" opacity="0.25"/>
+</svg>

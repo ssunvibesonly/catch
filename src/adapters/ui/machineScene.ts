@@ -1,148 +1,175 @@
-// 뽑기 기계 렌더러 + 연출 각본 (Phaser). 결과를 받아 재생만 한다 (ADR-005).
-// 코어의 논리 좌표(1000 x 600)를 Phaser Scale FIT으로 화면 크기에 맞춘다 (F007).
+// 유리창 안쪽 렌더러 + 연출 각본 (Phaser). 결과를 받아 재생만 한다 (ADR-005).
+// 논리 좌표(1000 x 750)를 그대로 캔버스 크기로 쓰고, CSS가 유리창 크기에 맞춰 늘린다 (AD-F007).
 import Phaser from 'phaser';
+import { dollUrl } from '../../config/game';
 import type { DropOutcome, GameConfig, GameState, PlacedDoll } from '../../core/types';
 
-// 자리 표시용 색상 (실제 인형 그림은 Phase 1 단계 3에서 public/dolls/ PNG로 교체)
-const PALETTE = [0xf4d6b0, 0xffffff, 0xf7c6d0, 0xb9d7f2, 0xd8c3a5, 0xf9f1c7];
+const CLAW_REST_Y = 150; // 집게 머리(캡)의 기본 높이
+const ROD_TOP = 0;
+
+export interface MachineHooks {
+  chute(on: boolean): void;
+}
 
 export class MachineScene extends Phaser.Scene {
   private claw!: Phaser.GameObjects.Container;
-  private rope!: Phaser.GameObjects.Rectangle;
-  private dollObjs: Phaser.GameObjects.Container[] = [];
+  private rod!: Phaser.GameObjects.Rectangle;
+  private armL!: Phaser.GameObjects.Graphics;
+  private armR!: Phaser.GameObjects.Graphics;
+  private dollObjs: Phaser.GameObjects.Image[] = [];
   private animating = false;
   private lastDollsKey = '';
+  private pending?: GameState;
+  private hooks: MachineHooks = { chute: () => {} };
 
   constructor(private readonly config: GameConfig) {
     super('machine');
   }
 
+  setHooks(h: MachineHooks): void {
+    this.hooks = h;
+  }
+
+  preload(): void {
+    for (const d of this.config.dolls) {
+      this.load.svg(d.look, dollUrl(d.look), { width: 240, height: d.look.startsWith('gift-') ? 240 : 280 });
+    }
+  }
+
   create(): void {
-    const { width, height, floorY } = this.config.machine;
-    // 기계 몸체
-    this.add.rectangle(width / 2, height / 2, width - 20, height - 20, 0x2f4a63).setStrokeStyle(8, 0xc0392b);
-    this.add.rectangle(width / 2, 40, width - 20, 40, 0xc0392b);
-    this.add.rectangle(width / 2, floorY + 55, width - 40, 50, 0x23394d);
-    // 출구
-    this.add.rectangle(80, floorY + 10, 110, 120, 0x1b2a38).setStrokeStyle(4, 0xf2b544);
+    // 집게 줄(금속 막대)
+    this.rod = this.add.rectangle(this.config.machine.clawStartX, ROD_TOP, 18, CLAW_REST_Y, 0xf3d9bd).setOrigin(0.5, 0);
+    this.rod.setStrokeStyle(3, 0xad7d68);
 
-    this.rope = this.add.rectangle(0, 60, 4, 0, 0xdddddd).setOrigin(0.5, 0);
-    const head = this.add.rectangle(0, 0, 60, 16, 0xcfd8dc);
-    const left = this.add.rectangle(-22, 18, 8, 30, 0xcfd8dc).setAngle(15);
-    const right = this.add.rectangle(22, 18, 8, 30, 0xcfd8dc).setAngle(-15);
-    this.claw = this.add.container(this.config.machine.clawStartX, 90, [head, left, right]);
-    this.updateRope();
+    // 팔 (금속): 캡 아래에서 바깥으로 벌어졌다가 안쪽으로 굽는 모양
+    const arm = (dir: 1 | -1) => {
+      const g = this.add.graphics();
+      g.lineStyle(16, 0xe1b49e, 1);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(dir * 46, 52);
+      g.lineTo(dir * 32, 104);
+      g.strokePath();
+      g.lineStyle(6, 0xfff0d5, 0.8);
+      g.beginPath();
+      g.moveTo(dir * 4, 4);
+      g.lineTo(dir * 44, 50);
+      g.strokePath();
+      return g;
+    };
+    this.armL = arm(-1);
+    this.armR = arm(1);
+    this.armL.setPosition(-22, 20);
+    this.armR.setPosition(22, 20);
+
+    // 캡: 빨간 둥근 사각형 + 크림색 별
+    const cap = this.add.graphics();
+    cap.fillStyle(0xba3a3a, 1);
+    cap.fillRoundedRect(-62, -30, 124, 60, 26);
+    cap.fillStyle(0xf77d70, 1);
+    cap.fillRoundedRect(-58, -30, 116, 34, 22);
+    const star = this.add.star(0, -2, 5, 8, 18, 0xfff0d9);
+
+    this.claw = this.add.container(this.config.machine.clawStartX, CLAW_REST_Y, [this.armL, this.armR, cap, star]);
+    this.claw.setDepth(10);
+    this.rod.setDepth(9);
+    this.openArms(true);
+
+    if (this.pending) this.renderState(this.pending);
   }
 
-  private updateRope(): void {
-    this.rope.x = this.claw.x;
-    this.rope.height = Math.max(0, this.claw.y - 60);
+  private openArms(open: boolean, duration = 0): void {
+    const angle = open ? 0.18 : -0.12;
+    if (duration === 0) {
+      this.armL.rotation = angle;
+      this.armR.rotation = -angle;
+      return;
+    }
+    this.tweens.add({ targets: this.armL, rotation: angle, duration });
+    this.tweens.add({ targets: this.armR, rotation: -angle, duration });
   }
 
-  private makeDoll(d: PlacedDoll): Phaser.GameObjects.Container {
-    if (d.look.startsWith('gift-')) return this.makeGift(d);
-    const lookIndex = Math.max(0, this.config.dolls.findIndex((s) => s.look === d.look));
-    const color = PALETTE[lookIndex % PALETTE.length];
-    const body = this.add.circle(0, 0, 32, color).setStrokeStyle(3, 0x3a3a3a);
-    const eyeL = this.add.circle(-10, -4, 3, 0x222222);
-    const eyeR = this.add.circle(10, -4, 3, 0x222222);
-    const hat = this.add.triangle(0, -40, -22, 12, 22, 12, 6, -18, 0xc0392b);
-    const pom = this.add.circle(6, -58, 6, 0xffffff);
-    const brim = this.add.rectangle(0, -26, 48, 10, 0xffffff);
-    return this.add.container(d.x, d.y, [body, eyeL, eyeR, hat, brim, pom]);
+  private syncRod(): void {
+    this.rod.x = this.claw.x;
+    this.rod.height = Math.max(0, this.claw.y - 20 - ROD_TOP);
   }
 
-  /** 선물상자 (자리 표시) — 실제 그림은 public/dolls/gift-*.png로 교체 예정 */
-  private makeGift(d: PlacedDoll): Phaser.GameObjects.Container {
-    const colors: Record<string, number> = { 'gift-red': 0xd9485a, 'gift-green': 0x5e9e7c, 'gift-blue': 0x8db8d6 };
-    const fill = colors[d.look] ?? 0xd9485a;
-    const box = this.add.rectangle(0, 4, 56, 48, fill).setStrokeStyle(3, 0x3a3a3a);
-    const lid = this.add.rectangle(0, -22, 62, 12, fill).setStrokeStyle(3, 0x3a3a3a);
-    const ribbonV = this.add.rectangle(0, -2, 10, 64, 0xfbe8a2);
-    const ribbonH = this.add.rectangle(0, 4, 56, 9, 0xfbe8a2);
-    const bowL = this.add.ellipse(-9, -32, 16, 11, 0xfbe8a2);
-    const bowR = this.add.ellipse(9, -32, 16, 11, 0xfbe8a2);
-    return this.add.container(d.x, d.y, [box, lid, ribbonV, ribbonH, bowL, bowR]);
+  private makeDoll(d: PlacedDoll, back: boolean): Phaser.GameObjects.Image {
+    const isGift = d.look.startsWith('gift-');
+    const w = (isGift ? 150 : 190) * (back ? 0.85 : 1);
+    const img = this.add.image(d.x, d.y, d.look).setOrigin(0.5, 1);
+    img.setDisplaySize(w, w * (img.height / img.width));
+    img.setDepth(back ? 1 : 2);
+    return img;
   }
 
   /** 상태를 그린다. 연출 중에는 집게·인형 위치를 건드리지 않는다 */
   renderState(state: GameState): void {
-    if (!this.claw) return;
+    if (!this.claw) {
+      this.pending = state;
+      return;
+    }
     const scene = state.scene;
     const key = scene ? JSON.stringify(scene.dolls) : '';
     if (key !== this.lastDollsKey && !this.animating) {
       this.dollObjs.forEach((o) => o.destroy());
-      this.dollObjs = scene ? scene.dolls.map((d) => this.makeDoll(d)) : [];
+      const frontY = this.config.machine.floorY;
+      this.dollObjs = scene ? scene.dolls.map((d) => this.makeDoll(d, d.y < frontY)) : [];
       this.lastDollsKey = key;
     }
-    if (!this.animating && scene) {
-      this.claw.x = scene.clawX;
-      this.claw.y = 90;
-      this.updateRope();
+    if (!this.animating) {
+      this.claw.x = scene?.clawX ?? this.config.machine.clawStartX;
+      this.claw.y = CLAW_REST_Y;
+      this.syncRod();
     }
   }
 
-  /** 하강 → (선물·꽝) 들어 올려 출구로 / (놓침) 미끄러짐 → 복귀. 꽝인지는 캡슐을 열어야 알 수 있다 */
+  /** 하강 → 잡기 → (선물·꽝) 출구로 / (놓침) 미끄러짐 → 출발 위치로. 꽝인지는 팝업에서 공개 */
   playOutcome(outcome: DropOutcome, done: () => void): void {
     this.animating = true;
-    const { floorY } = this.config.machine;
     const target = outcome.dollIndex !== undefined ? this.dollObjs[outcome.dollIndex] : undefined;
-    const update = () => this.updateRope();
+    const grabY = target ? target.y - target.displayHeight * 0.72 : this.config.machine.floorY - 160;
+    const startX = this.config.machine.clawStartX;
+    const tween = (cfg: Phaser.Types.Tweens.TweenBuilderConfig) =>
+      new Promise<void>((resolve) =>
+        this.tweens.add({ ...cfg, onUpdate: () => this.syncRod(), onComplete: () => resolve() }),
+      );
 
-    this.tweens.add({
-      targets: this.claw,
-      y: floorY - 45,
-      duration: 900,
-      ease: 'Sine.easeIn',
-      onUpdate: update,
-      onComplete: () => {
-        if ((outcome.success || outcome.dud) && target) {
-          this.tweens.add({
-            targets: [this.claw, target],
-            y: '-=300',
-            duration: 800,
-            ease: 'Sine.easeOut',
-            onUpdate: update,
-            onComplete: () => {
-              this.tweens.add({
-                targets: [this.claw, target],
-                x: 80,
-                duration: 700,
-                onUpdate: update,
-                onComplete: () => {
-                  this.tweens.add({
-                    targets: target,
-                    y: floorY + 10,
-                    alpha: 0,
-                    duration: 400,
-                    onComplete: () => this.finish(done),
-                  });
-                },
-              });
-            },
-          });
-        } else {
-          // 미끄러짐: 인형이 조금 들렸다가 떨어진다
-          if (target) {
-            this.tweens.add({ targets: target, y: '-=60', yoyo: true, duration: 350, ease: 'Quad.easeOut' });
-          }
-          this.tweens.add({
-            targets: this.claw,
-            y: 90,
-            delay: 300,
-            duration: 800,
-            onUpdate: update,
-            onComplete: () => this.finish(done),
-          });
+    const run = async () => {
+      this.openArms(true, 150);
+      await tween({ targets: this.claw, y: grabY, duration: 900, ease: 'Sine.easeIn' });
+      this.openArms(false, 220);
+      await new Promise((r) => this.time.delayedCall(260, r));
+
+      if ((outcome.success || outcome.dud) && target) {
+        target.setDepth(11);
+        const dy = target.y - this.claw.y;
+        const follow = () => (target.y = this.claw.y + dy);
+        await tween({ targets: this.claw, y: CLAW_REST_Y + 40, duration: 850, ease: 'Sine.easeOut', onUpdate: follow } as never);
+        target.y = this.claw.y + dy;
+        await Promise.all([
+          tween({ targets: this.claw, x: startX, duration: 700, ease: 'Sine.easeInOut' }),
+          tween({ targets: target, x: startX, duration: 700, ease: 'Sine.easeInOut' }),
+        ]);
+        this.openArms(true, 150);
+        this.hooks.chute(true);
+        await tween({ targets: target, y: this.config.machine.height + 120, scale: target.scale * 0.5, alpha: 0, duration: 600, ease: 'Quad.easeIn' });
+        this.hooks.chute(false);
+        await tween({ targets: this.claw, y: CLAW_REST_Y, duration: 300 });
+      } else {
+        // 놓침: 인형이 살짝 들렸다가 떨어진다
+        if (target) {
+          this.tweens.add({ targets: target, y: target.y - 70, yoyo: true, duration: 380, ease: 'Quad.easeOut' });
         }
-      },
-    });
-  }
-
-  private finish(done: () => void): void {
-    this.animating = false;
-    this.lastDollsKey = ''; // 다음 render에서 인형을 다시 그림
-    done();
+        await tween({ targets: this.claw, y: CLAW_REST_Y, duration: 850, ease: 'Sine.easeOut' });
+        this.openArms(true, 150);
+        await tween({ targets: this.claw, x: startX, duration: 600, ease: 'Sine.easeInOut' });
+      }
+      this.animating = false;
+      this.lastDollsKey = ''; // 다음 render에서 바닥을 다시 그림
+      done();
+    };
+    void run();
   }
 }
 
@@ -151,13 +178,11 @@ export function createGame(parent: string, config: GameConfig): { game: Phaser.G
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
-    backgroundColor: '#1d2b3a',
-    scale: {
-      mode: Phaser.Scale.FIT,
-      autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: config.machine.width,
-      height: config.machine.height,
-    },
+    transparent: true,
+    width: config.machine.width,
+    height: config.machine.height,
+    // 무대 전체를 CSS로 확대하므로 Phaser는 크기를 바꾸지 않는다 (style.css의 #game canvas)
+    scale: { mode: Phaser.Scale.NONE },
     scene,
   });
   return { game, scene };
