@@ -25,6 +25,8 @@ export class Presenter implements PresenterPort {
     this.machine.playOutcome(outcome, () => {
       if (outcome.success) {
         this.screens.showReveal(state, () => this.onAnimationDone());
+      } else if (outcome.dud) {
+        this.screens.showDud(() => this.onAnimationDone());
       } else {
         this.onAnimationDone();
       }

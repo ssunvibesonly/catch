@@ -23,10 +23,16 @@ class MemoryStorage implements StoragePort {
   }
 }
 
+/** 첫 값 = 잡기 판정, 둘째 값 = 꽝 판정, 나머지 = value */
 class FixedRandom implements RandomPort {
-  constructor(public value: number) {}
+  constructor(
+    public value: number,
+    public dud = 0.99,
+  ) {}
   next(count: number) {
-    return Array(count).fill(this.value);
+    const arr = Array(count).fill(this.value);
+    arr[1] = this.dud;
+    return arr;
   }
 }
 

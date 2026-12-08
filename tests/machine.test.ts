@@ -7,7 +7,13 @@ import type { Command, GameState } from '../src/core/types';
 
 /** r 고정 난수 배열 */
 const fixed = (r: number) => Array(RANDOMS_PER_STEP).fill(r);
-const run = (s: GameState, cmd: Command, r = 0.5) => step(s, cmd, fixed(r), config);
+/** drop용: 첫 값 = 잡기 판정, 둘째 값 = 꽝 판정 */
+const seq = (grab: number, dud: number) => [grab, dud, ...fixed(0.5)].slice(0, RANDOMS_PER_STEP);
+const GIFT = seq(0.0, 0.99); // 잡고, 꽝 아님
+const DUD = seq(0.0, 0.0); // 잡았지만 꽝
+const MISS = seq(0.99, 0.99); // 놓침
+const run = (s: GameState, cmd: Command, r: number | number[] = 0.5) =>
+  step(s, cmd, Array.isArray(r) ? r : fixed(r), config);
 
 const three = [
   { id: 'a', name: '민지' },
@@ -46,10 +52,10 @@ describe('상태 머신', () => {
     expect(run(initialState(), { type: 'startGame', people: dup }).state.facts.phase).toBe('register');
   });
 
-  it('차례 시작: 본인 것을 뺀 인형만 놓이고 주인 정보는 어디에도 없다', () => {
+  it('차례 시작: 바닥은 고정 개수로 꽉 차고 주인 정보는 어디에도 없다 (ADR-013)', () => {
     const s = turn('a');
     expect(s.facts.phase).toBe('controlling');
-    expect(s.scene!.dolls).toHaveLength(2);
+    expect(s.scene!.dolls).toHaveLength(config.machine.floorCount);
     expect(JSON.stringify(s)).not.toMatch(/giftOwner/);
     expect(s.facts.assignments).toHaveLength(0);
   });
@@ -62,7 +68,7 @@ describe('상태 머신', () => {
 
   it('인형 위에서 난수가 낮으면 성공 → 공개 중, 배정 확정', () => {
     const s = aimAt(turn('a'));
-    const r = run(s, { type: 'drop' }, 0.0);
+    const r = run(s, { type: 'drop' }, GIFT);
     expect(r.outcome?.success).toBe(true);
     expect(r.state.facts.phase).toBe('revealing');
     expect(r.state.facts.assignments).toHaveLength(1);
@@ -70,10 +76,35 @@ describe('상태 머신', () => {
     expect(validateFacts(r.state.facts).ok).toBe(true);
   });
 
+  it('잡았지만 꽝: 실패 1번, 배정 없음, 잡은 물건은 바닥에서 빠짐 (ADR-013)', () => {
+    const s = aimAt(turn('a'));
+    const r = run(s, { type: 'drop' }, DUD);
+    expect(r.outcome?.dud).toBe(true);
+    expect(r.outcome?.success).toBe(false);
+    expect(r.state.facts.phase).toBe('dropping');
+    expect(r.state.facts.failCount).toBe(1);
+    expect(r.state.facts.assignments).toHaveLength(0);
+    expect(r.state.scene!.dolls).toHaveLength(config.machine.floorCount - 1);
+  });
+
+  it('꽝 3번이어도 4번째는 반드시 선물 (꽝 난수여도)', () => {
+    let s = turn('a');
+    for (let i = 0; i < 3; i++) {
+      s = aimAt(s);
+      const r = run(s, { type: 'drop' }, DUD);
+      expect(r.outcome?.dud).toBe(true);
+      s = run(r.state, { type: 'animationDone' }).state;
+    }
+    const last = run(s, { type: 'drop' }, DUD);
+    expect(last.outcome?.success).toBe(true);
+    expect(last.outcome?.dud).toBeFalsy();
+    expect(last.state.facts.assignments).toHaveLength(1);
+  });
+
   it('3번 실패하면 4번째는 어디에 내려도 반드시 잡힌다 (AD-F004)', () => {
     let s = turn('a');
     for (let i = 0; i < 3; i++) {
-      const r = run(s, { type: 'drop' }, 0.99); // 높은 난수 = 실패
+      const r = run(s, { type: 'drop' }, MISS); // 높은 난수 = 실패
       expect(r.outcome?.success).toBe(false);
       expect(r.state.facts.phase).toBe('dropping');
       s = run(r.state, { type: 'animationDone' }).state;
@@ -81,13 +112,13 @@ describe('상태 머신', () => {
       expect(s.scene!.remainingMs).toBe(config.turnMs);
     }
     expect(s.facts.failCount).toBe(3);
-    const last = run(s, { type: 'drop' }, 0.99);
+    const last = run(s, { type: 'drop' }, MISS);
     expect(last.outcome?.success).toBe(true);
     expect(last.state.facts.phase).toBe('revealing');
   });
 
   it('하강 중 연타는 무시한다 (이중 하강 방지)', () => {
-    const r = run(turn('a'), { type: 'drop' }, 0.99);
+    const r = run(turn('a'), { type: 'drop' }, MISS);
     expect(r.state.facts.phase).toBe('dropping');
     expect(run(r.state, { type: 'drop' }).state).toBe(r.state);
   });
@@ -96,7 +127,7 @@ describe('상태 머신', () => {
     let s = started();
     for (const picker of ['a', 'b', 'c']) {
       s = run(s, { type: 'startTurn', picker }).state;
-      s = run(aimAt(s), { type: 'drop' }, 0.0).state;
+      s = run(aimAt(s), { type: 'drop' }, GIFT).state;
       expect(s.facts.phase).toBe('revealing');
       s = run(s, { type: 'animationDone' }).state;
     }
@@ -125,7 +156,7 @@ describe('복원 정규화 (복원 규칙 표)', () => {
   });
 
   it('하강 중 → 실패 횟수는 그대로, 다음 시도 대기', () => {
-    const d = run(turn('a'), { type: 'drop' }, 0.99).state;
+    const d = run(turn('a'), { type: 'drop' }, MISS).state;
     const n = normalizeForResume(d, config);
     expect(n.facts.phase).toBe('controlling');
     expect(n.facts.failCount).toBe(1); // 다시 세지 않음
@@ -133,7 +164,7 @@ describe('복원 정규화 (복원 규칙 표)', () => {
   });
 
   it('공개 중 → 같은 결과 유지', () => {
-    const r = run(aimAt(turn('a')), { type: 'drop' }, 0.0).state;
+    const r = run(aimAt(turn('a')), { type: 'drop' }, GIFT).state;
     const n = normalizeForResume(JSON.parse(JSON.stringify(r)), config);
     expect(n.facts.phase).toBe('revealing');
     expect(n.facts.assignments).toEqual(r.facts.assignments);

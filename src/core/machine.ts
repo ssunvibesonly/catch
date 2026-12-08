@@ -1,7 +1,7 @@
 // 상태 머신 (ADR-002): 6단계와 허용된 전이. 허용되지 않은 명령은 상태를 바꾸지 않는다.
 // step()은 순수 함수다. 같은 (상태, 명령, 난수, 설정)이면 항상 같은 결과.
 
-import { pickGiftOwner, remainingPickers, visibleDollCount } from './assign';
+import { pickGiftOwner, remainingPickers } from './assign';
 import { judgeDrop } from './judge';
 import type {
   Command,
@@ -47,24 +47,26 @@ export function validatePeople(people: Person[], config: GameConfig): PeopleChec
 }
 
 function layoutDolls(count: number, rnd: RandomCursor, config: GameConfig): PlacedDoll[] {
-  // 외형은 무작위로 섞어 배치한다. 외형과 주인은 무관하다 (AD-S002)
-  const looks = config.dolls.map((d) => d.look);
-  for (let i = looks.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd.next() * (i + 1));
-    [looks[i], looks[j]] = [looks[j], looks[i]];
-  }
-  const { dollAreaMinX, dollAreaMaxX, floorY } = config.machine;
-  const slot = (dollAreaMaxX - dollAreaMinX) / Math.max(count, 1);
+  // 바닥을 앞줄·뒷줄 두 줄로 꽉 채운다 (ADR-013). 외형은 무작위이며 주인·꽝 여부와 무관하다 (AD-S002)
+  const specs = config.dolls.map((d) => d.look);
+  const { dollAreaMinX, dollAreaMaxX, floorY, backRowOffsetY } = config.machine;
+  const perRow = Math.ceil(count / 2);
+  const slot = (dollAreaMaxX - dollAreaMinX) / Math.max(perRow, 1);
   const dolls: PlacedDoll[] = [];
   for (let i = 0; i < count; i++) {
-    const jitter = (rnd.next() - 0.5) * slot * 0.4;
+    const back = i >= perRow; // 뒷줄은 반 칸 어긋나게
+    const col = back ? i - perRow : i;
+    const jitter = (rnd.next() - 0.5) * slot * 0.3;
+    const look = specs[Math.floor(rnd.next() * specs.length)];
+    const x = dollAreaMinX + slot * (col + (back ? 1 : 0.5)) + jitter;
     dolls.push({
-      look: looks[i % looks.length],
-      x: Math.round(dollAreaMinX + slot * (i + 0.5) + jitter),
-      y: floorY,
+      look,
+      x: Math.round(Math.min(dollAreaMaxX, Math.max(dollAreaMinX, x))),
+      y: back ? floorY - backRowOffsetY : floorY,
     });
   }
-  return dolls;
+  // 뒷줄을 먼저 그리도록 뒷줄이 배열 앞에 오게 정렬
+  return dolls.sort((a, b) => a.y - b.y);
 }
 
 const same = (state: GameState): StepResult => ({ state });
@@ -88,9 +90,8 @@ export function step(state: GameState, cmd: Command, randoms: number[], config: 
     case 'chooseTurn': {
       if (cmd.type !== 'startTurn') return same(state);
       if (!remainingPickers(facts).includes(cmd.picker)) return same(state);
-      const count = visibleDollCount(facts, cmd.picker);
       const scene: TurnScene = {
-        dolls: layoutDolls(count, rnd, config),
+        dolls: layoutDolls(config.machine.floorCount, rnd, config),
         clawX: config.machine.clawStartX,
         remainingMs: config.turnMs,
       };
@@ -163,7 +164,20 @@ function drop(state: GameState, rnd: RandomCursor, config: GameConfig): StepResu
   const facts = state.facts;
   const picker = facts.currentPicker!;
   const attempt = facts.failCount + 1;
-  const judged = judgeDrop(scene.dolls, scene.clawX, attempt, rnd.next(), config);
+  const judged = judgeDrop(scene.dolls, scene.clawX, attempt, rnd.next(), rnd.next(), config);
+
+  if (judged.dud && judged.dollIndex !== undefined) {
+    // 꽝: 잡은 물건은 출구로 빠지고, 실패 1번으로 센다 (ADR-013)
+    const dolls = scene.dolls.filter((_, i) => i !== judged.dollIndex);
+    return {
+      state: {
+        facts: { ...facts, phase: 'dropping', failCount: facts.failCount + 1 },
+        scene: { ...scene, dolls },
+        paused: false,
+      },
+      outcome: { success: false, dud: true, dropX: scene.clawX, dollIndex: judged.dollIndex },
+    };
+  }
 
   if (judged.success && judged.dollIndex !== undefined) {
     // 이 순간에만 주인을 정한다 (ADR-004)

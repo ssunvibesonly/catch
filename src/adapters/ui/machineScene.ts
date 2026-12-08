@@ -40,6 +40,7 @@ export class MachineScene extends Phaser.Scene {
   }
 
   private makeDoll(d: PlacedDoll): Phaser.GameObjects.Container {
+    if (d.look.startsWith('gift-')) return this.makeGift(d);
     const lookIndex = Math.max(0, this.config.dolls.findIndex((s) => s.look === d.look));
     const color = PALETTE[lookIndex % PALETTE.length];
     const body = this.add.circle(0, 0, 32, color).setStrokeStyle(3, 0x3a3a3a);
@@ -49,6 +50,19 @@ export class MachineScene extends Phaser.Scene {
     const pom = this.add.circle(6, -58, 6, 0xffffff);
     const brim = this.add.rectangle(0, -26, 48, 10, 0xffffff);
     return this.add.container(d.x, d.y, [body, eyeL, eyeR, hat, brim, pom]);
+  }
+
+  /** 선물상자 (자리 표시) — 실제 그림은 public/dolls/gift-*.png로 교체 예정 */
+  private makeGift(d: PlacedDoll): Phaser.GameObjects.Container {
+    const colors: Record<string, number> = { 'gift-red': 0xd9485a, 'gift-green': 0x5e9e7c, 'gift-blue': 0x8db8d6 };
+    const fill = colors[d.look] ?? 0xd9485a;
+    const box = this.add.rectangle(0, 4, 56, 48, fill).setStrokeStyle(3, 0x3a3a3a);
+    const lid = this.add.rectangle(0, -22, 62, 12, fill).setStrokeStyle(3, 0x3a3a3a);
+    const ribbonV = this.add.rectangle(0, -2, 10, 64, 0xfbe8a2);
+    const ribbonH = this.add.rectangle(0, 4, 56, 9, 0xfbe8a2);
+    const bowL = this.add.ellipse(-9, -32, 16, 11, 0xfbe8a2);
+    const bowR = this.add.ellipse(9, -32, 16, 11, 0xfbe8a2);
+    return this.add.container(d.x, d.y, [box, lid, ribbonV, ribbonH, bowL, bowR]);
   }
 
   /** 상태를 그린다. 연출 중에는 집게·인형 위치를 건드리지 않는다 */
@@ -68,7 +82,7 @@ export class MachineScene extends Phaser.Scene {
     }
   }
 
-  /** 하강 → (성공) 들어 올려 출구로 / (실패) 미끄러짐 → 복귀 */
+  /** 하강 → (선물·꽝) 들어 올려 출구로 / (놓침) 미끄러짐 → 복귀. 꽝인지는 캡슐을 열어야 알 수 있다 */
   playOutcome(outcome: DropOutcome, done: () => void): void {
     this.animating = true;
     const { floorY } = this.config.machine;
@@ -82,7 +96,7 @@ export class MachineScene extends Phaser.Scene {
       ease: 'Sine.easeIn',
       onUpdate: update,
       onComplete: () => {
-        if (outcome.success && target) {
+        if ((outcome.success || outcome.dud) && target) {
           this.tweens.add({
             targets: [this.claw, target],
             y: '-=300',

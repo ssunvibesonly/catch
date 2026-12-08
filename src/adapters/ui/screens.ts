@@ -190,6 +190,21 @@ export class Screens {
     }, 1500);
   }
 
+  /** 꽝 연출: 드럼롤 → 꽝 카드 → 같은 사람 다시 도전 (ADR-013) */
+  showDud(done: () => void): void {
+    this.revealShowing = true;
+    this.show(`<div class="reveal"><div class="sub">두구두구두구…</div></div>`);
+    setTimeout(() => {
+      this.show(`<div class="reveal">
+        <div class="big">꽝!</div>
+        <div class="sub">아깝다! 다시 도전!</div></div>`);
+      setTimeout(() => {
+        this.revealShowing = false;
+        done();
+      }, 2000);
+    }, 1200);
+  }
+
   showCorrupted(onReset: () => void): void {
     this.show(`<div class="panel"><h2>저장된 게임을 이어갈 수 없어요</h2>
       <p>저장된 데이터가 손상되었어요. 새 게임을 시작해 주세요.</p>

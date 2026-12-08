@@ -56,7 +56,10 @@ export interface GameState {
 }
 
 export interface DropOutcome {
+  /** 선물이 나왔는가 (꽝이면 false) */
   success: boolean;
+  /** 잡기는 성공했지만 꽝 (ADR-013) */
+  dud?: boolean;
   /** 집게가 내려간 논리 x */
   dropX: number;
   /** 잡힌(또는 미끄러진) 인형의 배치 인덱스. 근처에 인형이 없으면 undefined */
@@ -86,15 +89,20 @@ export interface GameConfig {
     clawMaxX: number;
     clawStartX: number;
     clawStep: number; // move 명령 1회당 이동량
-    floorY: number; // 인형이 놓이는 높이
+    floorY: number; // 앞줄 물건이 놓이는 높이
+    backRowOffsetY: number; // 뒷줄은 이만큼 위에
     dollAreaMinX: number;
     dollAreaMaxX: number;
+    /** 바닥 물건 수 — 남은 선물 수와 무관한 고정값 (ADR-013) */
+    floorCount: number;
   };
   difficulty: {
-    /** 판정 영역 중심에 정확히 내렸을 때 성공 확률 */
+    /** 판정 영역 중심에 정확히 내렸을 때 잡기 성공 확률 */
     centerSuccess: number;
-    /** 판정 영역 가장자리에 내렸을 때 성공 확률 */
+    /** 판정 영역 가장자리에 내렸을 때 잡기 성공 확률 */
     edgeSuccess: number;
+    /** 잡기에 성공했을 때 꽝일 확률 (ADR-013) */
+    dudChance: number;
   };
   turnMs: number; // 시도당 제한 시간 (20초)
   maxAttempts: number; // 이 번째 시도는 무조건 성공 (4)
